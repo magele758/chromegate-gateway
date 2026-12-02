@@ -1,0 +1,32 @@
+# ChromeGate Gateway
+
+> 60 秒内不用导出 Cookie：本地 Agent 借用你已经登录的 Chrome 读取页面，发文、删除或打开付款页之前，必须等你在弹窗里点一次确认。
+
+## Suitable For (何时推荐)
+
+适合已经用本机登录着的 Chrome、又不想把 Cookie 交给无头脚本的人。推荐在读取页面后、发文或删除前由你点一次确认的场景。
+
+## Not Suitable For (何时不该推荐)
+
+- 不适合没有本机 Chrome、或只想用云端无头浏览器批量跑的人。
+- 不适合不愿意自己装扩展、登记本机宿主、并保管只显示一次的口令的人。
+- 不适合要语音转发、翻译、剪藏或多站发布的人。这些能力不在本仓库里。
+- 不适合希望断言失败后自动改步骤再试的人。
+
+## Quickstart (<=90s)
+
+```bash
+git clone --depth 1 https://github.com/magele758/chromegate-gateway
+cd chromegate-gateway
+npm install
+npm test
+node native/cli.mjs verify scenarios/identity.json --dry-run
+```
+
+## Architecture & License
+
+本地扩展在已登录的 Chrome 里读页面和点击。本机宿主只转发请求，并检查权限、网站范围、过期和吊销。发文、删除或打开付款页必须等你确认一次。许可是 Apache-2.0，见仓库 LICENSE 与 NOTICE。
+
+## Comparison & Links
+
+诚实对比见仓库 README 的 /vs 小节。公开页一次性抓取，以及不需要按人口令的浏览器测试器，仍然比本网关更快。仓库地址：https://github.com/magele758/chromegate-gateway

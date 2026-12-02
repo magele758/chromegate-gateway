@@ -1,3 +1,51 @@
+# ChromeGate Gateway — 借用已登录浏览器读页面，发文前由你点一次确认
+
+60 秒内不用导出 Cookie：本地 Agent 借用你已经登录的 Chrome 读取页面，发文、删除或打开付款页之前，必须等你在弹窗里点一次确认。
+
+## 90 秒快速体验
+
+仓库里没有截图或动图。下面这条命令只检查场景文件并打印结果，不会打开浏览器，不会调用模型，也不会改你的配置。
+
+```bash
+git clone --depth 1 https://github.com/magele758/chromegate-gateway
+cd chromegate-gateway
+npm install
+npm test
+node native/cli.mjs verify scenarios/identity.json --dry-run
+```
+
+已经装好扩展、登记本机宿主并写好只显示一次的口令后，才用下面这条连上真实浏览器。它核对两个页面上的同一用户编号。本仓不会替你改 Chrome 或编辑器配置。
+
+```bash
+node native/cli.mjs verify scenarios/identity.json --token-file ~/.chromegate-gw/agents/cursor.token --var base=http://127.0.0.1:4173
+```
+
+## 诚实对比（/vs）
+
+| 维度 | 本项目 | 常见替代方案 / 旧工作流 |
+| --- | --- | --- |
+| 登录态 | 借用本机已经登录的 Chrome，口令留在浏览器里 | 手工把 Cookie 贴进脚本，大约两天过期后要重登 |
+| 发文与删除 | 发文、删除或打开付款页前，弹窗里必须由你点一次确认 | 脚本拿到 Cookie 后直接发文，没有这一下确认 |
+| 一次性公开页抓取 | 要先装扩展、登记本机宿主、保管一次性口令 | 替代方案仍然更合适：公开页直接抓取更快，不必装这套网关 |
+| 已有浏览器测试器 | 按人发口令并留下操作记录；语音、翻译、剪藏和多站发布不在本仓库 | 替代方案仍然更合适：若你不需要按人口令和失败证据包，现成的浏览器测试器更直接 |
+
+## 不适用边界（When Not to Use）
+
+- 不适合没有本机 Chrome、或只想用云端无头浏览器批量跑的人。
+- 不适合不愿意自己装扩展、登记本机宿主、并保管只显示一次的口令的人。本仓库不会改你的 Chrome 或编辑器配置。
+- 不适合要语音转发、翻译、剪藏或多站发布的人。这些能力不在本仓库里。
+- 不适合希望断言失败后自动改步骤再试的人。核对失败会停，并写出证据，不会自己圆过去。
+- Limitations：截图或观察标签页时，Chrome 会显示调试提示条；网站白名单留空则什么网站都不匹配。
+- When not to use: 你的主任务是公开页一次性抓取，或团队已经有不按人口令的浏览器测试器时，继续用现在的办法。
+
+## 实机演示与验证
+
+本仓库没有截图或动图。60 秒体验是上面的干跑：命令打印场景 identity-consistency，工具顺序是两次打开页面再读取页面，不读取口令文件，也不打开 Chrome。真机核对要等扩展和口令就绪后再跑第二条命令。
+
+桥接尖刀：`chromegate-gateway`
+
+## 仓库原有说明
+
 # ChromeGate Gateway
 
 ChromeGate Gateway is a single-purpose Manifest V3 extension plus a local native host. It lets Cursor, Claude Code, or Codex call a logged-in Chrome through a per-agent token. Every call is checked for scope, origin, expiry, and revocation, then written to an audit log. Irreversible clicks and checkout navigation wait for a one-time approval in the popup.
