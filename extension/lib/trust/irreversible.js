@@ -6,6 +6,7 @@ export const IRREVERSIBLE_ITEMS = Object.freeze([
   { id: "publish_send", label: "发布 / 发送 / 提交" },
   { id: "delete", label: "删除" },
   { id: "checkout_pay", label: "付款 / 结账页面上的操作" },
+  { id: "page_script", label: "页面脚本" },
 ]);
 
 export const IRREVERSIBLE_IDS = IRREVERSIBLE_ITEMS.map((item) => item.id);
@@ -49,6 +50,29 @@ export function isCheckoutUrl(url) {
   return CHECKOUT_RE.test(host) || CHECKOUT_RE.test(path);
 }
 
+function normalizeText(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/\s+/g, " ").slice(0, 200);
+}
+
+function lowered(value) {
+  return typeof value === "string" ? value.toLowerCase() : "";
+}
+
+function controlTag(ctx) {
+  return lowered(ctx.elementTag) || lowered(ctx.tag);
+}
+
+function controlType(ctx) {
+  return lowered(ctx.elementType) || lowered(ctx.type);
+}
+
+function unlabeledAction(ctx) {
+  if (normalizeText(ctx.elementText)) return false;
+  const tag = controlTag(ctx);
+  return tag === "button" || tag === "a" || (tag === "input" && controlType(ctx) === "submit");
+}
+
 export function matchIrreversible(toolName, args = {}, settings = {}, ctx = {}) {
   const on = enabledMap(settings);
   const item = (id, reason) => {
@@ -56,13 +80,21 @@ export function matchIrreversible(toolName, args = {}, settings = {}, ctx = {}) 
     const found = IRREVERSIBLE_ITEMS.find((entry) => entry.id === id);
     return { id, label: found.label, reason };
   };
-  const hits = [];
-  const buttonText = [args?.text, ctx.elementText].filter((value) => typeof value === "string" && value.trim()).join(" ").slice(0, 200);
-  if (CLICK_TOOLS.has(toolName) && buttonText && PUBLISH_TEXT_RE.test(buttonText)) {
-    hits.push(item("publish_send", `点击「${buttonText.slice(0, 40)}」`));
+  if (toolName === "run_js") {
+    const script = item("page_script", "在页面执行脚本");
+    if (script) return script;
   }
-  if (CLICK_TOOLS.has(toolName) && buttonText && DELETE_TEXT_RE.test(buttonText)) {
-    hits.push(item("delete", `点击「${buttonText.slice(0, 40)}」`));
+  const hits = [];
+  if (CLICK_TOOLS.has(toolName)) {
+    const buttonText = normalizeText([args?.text, ctx.elementText].filter((value) => typeof value === "string").join(" "));
+    if (buttonText && PUBLISH_TEXT_RE.test(buttonText)) hits.push(item("publish_send", `点击「${buttonText.slice(0, 40)}」`));
+    if (buttonText && DELETE_TEXT_RE.test(buttonText)) hits.push(item("delete", `点击「${buttonText.slice(0, 40)}」`));
+    if (unlabeledAction(ctx)) hits.push(item("publish_send", "点击无文案的按钮或链接"));
+  }
+  if (toolName === "type") {
+    const elementText = normalizeText(ctx.elementText);
+    if (elementText && PUBLISH_TEXT_RE.test(elementText)) hits.push(item("publish_send", `输入到「${elementText.slice(0, 40)}」`));
+    if (elementText && DELETE_TEXT_RE.test(elementText)) hits.push(item("delete", `输入到「${elementText.slice(0, 40)}」`));
   }
   const navUrl = toolName === "navigate" ? String(args?.url || "") : "";
   if (navUrl && isCheckoutUrl(navUrl)) hits.push(item("checkout_pay", "打开付款/结账页面"));

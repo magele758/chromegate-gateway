@@ -22,6 +22,12 @@ export function approvalKey(toolName, args = {}) {
   return `${String(toolName || "")}:${stable(args || {})}`;
 }
 
+/** 批准提示文案：对象取 text / hintText，空白折叠，最长 200 */
+export function normalizeHintText(value) {
+  const raw = value !== null && typeof value === "object" ? value.text ?? value.hintText ?? "" : value;
+  return String(raw ?? "").trim().replace(/\s+/g, " ").slice(0, 200);
+}
+
 function preview(args) {
   const text = stable(args || {});
   return text.length > 400 ? `${text.slice(0, 400)}…` : text;
@@ -79,8 +85,8 @@ export function createApprovalQueue({ storage = memoryAdapter(), now = () => Dat
     return entry;
   }
   return {
-    /** 入队；同一委托人的同一调用已在等待时复用原条目 */
-    async enqueue({ toolName, args = {}, reason = "", item = null, principal = "", sessionId = "" }) {
+    /** 入队；同一委托人的同一调用已在等待时复用原条目（hintText 入队时冻结） */
+    async enqueue({ toolName, args = {}, reason = "", item = null, principal = "", sessionId = "", hintText = "" }) {
       const list = await read();
       const key = approvalKey(toolName, args);
       const existing = list.find((e) => e.key === key && e.status === "pending" && samePrincipal(e, principal));
@@ -91,6 +97,7 @@ export function createApprovalQueue({ storage = memoryAdapter(), now = () => Dat
         toolName: String(toolName || ""),
         argsPreview: preview(args),
         reason: String(reason || "").slice(0, 300),
+        hintText: normalizeHintText(hintText),
         item: item ? { id: item.id, label: item.label } : null,
         principal: String(principal || ""),
         sessionId: String(sessionId || ""),
@@ -118,9 +125,33 @@ export function createApprovalQueue({ storage = memoryAdapter(), now = () => Dat
       await write(list);
       return entry;
     },
-    /** 有匹配的已批准条目则标记为已用并返回（一次批准只放行一次） */
-    async consumeApproved(toolName, args = {}, { principal } = {}) {
-      return take("approved", toolName, args, principal);
+    /**
+     * 消费一次已批准条目。verifyHint 比对入队时冻结的 hintText；
+     * 不一致或校验抛错则作废该批准，不放行（调用方自行重新入队）。
+     * 返回 null | entry | { stale: true, currentHint: string }
+     */
+    async consumeApproved(toolName, args = {}, { principal, verifyHint } = {}) {
+      const list = await read();
+      const key = approvalKey(toolName, args);
+      const entry = list.find((e) => e.key === key && e.status === "approved" && samePrincipal(e, principal));
+      if (!entry) return null;
+      const consume = async (stale, currentHint = "") => {
+        entry.status = "used";
+        entry.usedAt = now();
+        if (stale) entry.stale = true;
+        await storage.save(list.slice(-max));
+        return stale ? { stale: true, currentHint, item: entry.item || null, reason: entry.reason || "" } : entry;
+      };
+      if (typeof verifyHint === "function") {
+        let current = "";
+        try {
+          current = normalizeHintText(await verifyHint(entry));
+        } catch {
+          return consume(true, "");
+        }
+        if (current !== normalizeHintText(entry.hintText)) return consume(true, current);
+      }
+      return consume(false);
     },
     /** 有匹配的已拒绝条目则标记为已用并返回：把拒绝结果告诉重试的 Agent 一次 */
     async consumeRejected(toolName, args = {}, { principal } = {}) {
