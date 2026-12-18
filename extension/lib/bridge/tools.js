@@ -23,6 +23,14 @@ function failed(res, fallback) {
   return res;
 }
 
+function elementHint(res) {
+  return {
+    text: typeof res?.text === "string" ? res.text : "",
+    tag: String(res?.tag || "").toLowerCase(),
+    type: String(res?.type || "").toLowerCase(),
+  };
+}
+
 export function createBridgeTools(env) {
   const tools = [];
   const add = (def) => tools.push({ focus: "none", needsTab: false, exclusive: false, ...def });
@@ -76,7 +84,7 @@ export function createBridgeTools(env) {
     focus: "emulated",
     async trustHint(args, ctx) {
       const res = await env.inject(ctx.tab.id, readElementText, [args.selector]);
-      return typeof res?.text === "string" ? res.text : "";
+      return elementHint(res);
     },
     async execute(args, ctx) {
       return failed(await env.inject(ctx.tab.id, clickSelector, [args.selector]), "点击失败");
@@ -101,7 +109,7 @@ export function createBridgeTools(env) {
     focus: "emulated",
     async trustHint(args, ctx) {
       const res = await env.inject(ctx.tab.id, readElementText, [args.selector]);
-      return typeof res?.text === "string" ? res.text : "";
+      return elementHint(res);
     },
     async execute(args, ctx) {
       return failed(await env.inject(ctx.tab.id, typeInto, [args.selector, args.text, args.replace !== false]), "输入失败");

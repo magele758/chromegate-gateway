@@ -235,6 +235,18 @@ export function createBridge(env = createDefaultEnv()) {
     while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   }
 
+  function readHintParts(hinted) {
+    if (typeof hinted === "string") return { text: hinted, tag: "", type: "" };
+    if (hinted !== null && typeof hinted === "object") {
+      return {
+        text: typeof hinted.text === "string" ? hinted.text : "",
+        tag: typeof hinted.tag === "string" ? hinted.tag : "",
+        type: typeof hinted.type === "string" ? hinted.type : "",
+      };
+    }
+    return { text: "", tag: "", type: "" };
+  }
+
   async function execute(req, settings, auth) {
     const started = now();
     const meta = { tool: req.tool };
@@ -294,15 +306,31 @@ export function createBridge(env = createDefaultEnv()) {
           origin = originOfUrl(target.url);
         }
         let elementText = "";
+        let elementTag = "";
+        let elementType = "";
         if (typeof tool.trustHint === "function") {
           const hinted = await tool.trustHint(req.args, ctx);
-          if (typeof hinted === "string") elementText = hinted;
+          const parts = readHintParts(hinted);
+          elementText = parts.text;
+          elementTag = parts.tag;
+          elementType = parts.type;
         }
         trust = await enforceTokenGuards(tool.name, req.args, {
           record: auth.record,
           settings,
           targetUrl: ctx.tab?.url || req.args?.url || "",
           elementText,
+          elementTag,
+          elementType,
+          rereadHint: async () => {
+            if (typeof tool.trustHint !== "function") return elementText;
+            const hinted = await tool.trustHint(req.args, ctx);
+            const parts = readHintParts(hinted);
+            elementText = parts.text;
+            elementTag = parts.tag;
+            elementType = parts.type;
+            return hinted;
+          },
           approvals,
           sessionId: auth.sessionId,
         });
